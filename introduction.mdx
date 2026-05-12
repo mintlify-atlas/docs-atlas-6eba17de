@@ -1,0 +1,61 @@
+---
+title: "p2p-chat: peer-to-peer encrypted terminal chat in Go"
+description: "p2p-chat is a lightweight Go CLI for direct, encrypted two-party chat over TCP — no servers, no accounts, no message storage, no plaintext."
+---
+
+p2p-chat lets two people chat directly over TCP with end-to-end encryption. There is no central server, no sign-up, and no message storage — just two peers connecting directly, with every message encrypted using NaCl box (X25519 key exchange + XSalsa20-Poly1305 authenticated encryption).
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Install Go and start chatting in under two minutes.
+  </Card>
+  <Card title="CLI reference" icon="terminal" href="/reference/cli-reference">
+    Every command, subcommand, and in-chat slash command documented.
+  </Card>
+  <Card title="Encryption" icon="lock" href="/security/encryption">
+    Learn how NaCl box keeps every message private and authenticated.
+  </Card>
+  <Card title="Architecture" icon="diagram-project" href="/reference/architecture">
+    Understand the host/connect model and message framing internals.
+  </Card>
+</CardGroup>
+
+## Key features
+
+<CardGroup cols={2}>
+  <Card title="No central server" icon="server">
+    Peers connect directly over TCP. Nothing is routed through a third party.
+  </Card>
+  <Card title="End-to-end encrypted" icon="shield-halved">
+    NaCl box encrypts every message with a per-session shared key derived via X25519.
+  </Card>
+  <Card title="Ephemeral keys" icon="key">
+    A fresh key pair is generated for every connection — no key material persists to disk.
+  </Card>
+  <Card title="Simple CLI" icon="square-terminal">
+    Two subcommands (`listen` and `connect`) and four in-chat slash commands cover everything.
+  </Card>
+</CardGroup>
+
+## How it works
+
+One peer runs `listen` to wait for an incoming connection. The other runs `connect` to dial in. Once the TCP connection is established, both sides perform an X25519 key exchange and derive a shared encryption key before any chat messages are sent.
+
+<Steps>
+  <Step title="Host starts listening">
+    Run `go run . listen localhost:5555` to bind a TCP listener on the chosen address.
+  </Step>
+  <Step title="Peer connects">
+    Run `go run . connect localhost:5555` to dial the host.
+  </Step>
+  <Step title="Keys are exchanged">
+    Both sides generate an ephemeral X25519 key pair, exchange public keys, and derive a shared NaCl box key. No key touches disk.
+  </Step>
+  <Step title="Chat begins">
+    Every message is encrypted before it leaves your machine and decrypted on arrival. Use `/nick`, `/help`, `/version`, or `/quit` at any time.
+  </Step>
+</Steps>
+
+## License
+
+p2p-chat is released under the [AGPL-3.0](https://github.com/Project516/p2p-chat/blob/main/LICENSE) license.

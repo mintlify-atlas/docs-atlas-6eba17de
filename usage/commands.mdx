@@ -1,0 +1,159 @@
+---
+title: 'In-chat slash commands: nick, quit, help, and version'
+description: 'A complete reference for every slash command available during a p2p-chat session, including syntax, behavior, examples, and error cases.'
+---
+
+Once you are connected to a peer, p2p-chat gives you a small set of slash commands to control your session. Any text that does not begin with a `/` is treated as a regular message and sent to the other participant. Your display name defaults to `friend` when a session starts.
+
+<AccordionGroup>
+  <Accordion title="/nick — change your display name" icon="user" defaultOpen={true}>
+    **Syntax**
+
+    ```text
+    /nick <nickname>
+    ```
+
+    **What it does**
+
+    Updates your local display name and broadcasts an alert to your peer so they see the change in their terminal. All subsequent messages you send use the new name.
+
+    **Example**
+
+    ```text
+    /nick alice
+    ```
+
+    Output seen by both sides:
+
+    ```text
+    ! friend changed their nickname to alice
+    ```
+
+    **Error cases**
+
+    | Situation | Output |
+    |-----------|--------|
+    | No name provided (`/nick` alone, or fewer than 7 characters total) | `Usage: /nick <nickname>` |
+    | Name consists entirely of whitespace | `Nickname cannot be empty.` |
+
+    <Note>
+      The minimum input length check is `len(text) < 7`, which means `/nick ` (with a trailing space but no name) also triggers the usage error.
+    </Note>
+  </Accordion>
+
+  <Accordion title="/quit — leave the chat" icon="door-open">
+    **Syntax**
+
+    ```text
+    /quit
+    ```
+
+    **What it does**
+
+    Sends a leave notification to your peer, prints `Disconnecting...` locally, then exits the process.
+
+    **Example**
+
+    ```text
+    /quit
+    ```
+
+    Your terminal:
+
+    ```text
+    Disconnecting...
+    ```
+
+    Your peer's terminal:
+
+    ```text
+    !alice left the chat
+    ```
+
+    <Tip>
+      Always use `/quit` to end a session gracefully. Closing the terminal window abruptly will leave your peer waiting without a leave notification.
+    </Tip>
+  </Accordion>
+
+  <Accordion title="/help — display the help menu" icon="circle-question">
+    **Syntax**
+
+    ```text
+    /help
+    ```
+
+    **What it does**
+
+    Prints the command reference locally. Nothing is sent to your peer.
+
+    **Output**
+
+    ```text
+    ! help menu:
+    ! run /nick to change nickname
+    ! run /quit to leave chat
+    ! run /version to display program version
+    ! run /help to display this menu
+
+    >
+    ```
+  </Accordion>
+
+  <Accordion title="/version — display program version" icon="tag">
+    **Syntax**
+
+    ```text
+    /version
+    ```
+
+    **What it does**
+
+    Reads the version string from the embedded version file and prints it locally. Nothing is sent to your peer.
+
+    **Output**
+
+    ```text
+    p2p version: 1.0.0
+    ```
+
+    The exact version string depends on the build.
+  </Accordion>
+
+  <Accordion title="Regular messages" icon="message">
+    **Syntax**
+
+    ```text
+    <any text not starting with />
+    ```
+
+    **What it does**
+
+    Sends the text to your peer, prefixed with your current display name and a `>` separator. The default name before any `/nick` command is `friend`.
+
+    **Example**
+
+    If your nick is `alice` and you type `hello there`, your peer sees:
+
+    ```text
+    alice> hello there
+    ```
+
+    **Default nickname**
+
+    Until you run `/nick`, your name is `friend`:
+
+    ```text
+    friend> hello there
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Command summary
+
+| Command | Sent to peer | Exits process |
+|---------|-------------|---------------|
+| `/nick <name>` | Yes — broadcasts name-change alert | No |
+| `/quit` | Yes — broadcasts leave message | Yes |
+| `/help` | No | No |
+| `/version` | No | No |
+| Regular message | Yes | No |

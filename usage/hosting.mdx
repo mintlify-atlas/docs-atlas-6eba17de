@@ -1,0 +1,123 @@
+---
+title: 'Start a p2p-chat listener to host an encrypted session'
+description: 'How to start a p2p-chat listener, choose a bind address and port, handle firewall and network rules, and wait for an incoming peer connection.'
+---
+
+To start a chat, one participant must listen for an incoming connection. The listener binds to a TCP port and waits; the other participant then connects to that address. This page covers everything you need to get a listener running.
+
+## Starting the listener
+
+<Steps>
+  <Step title="Choose an address">
+    Pick a host and port for your listener. The format is `host:port`, for example `localhost:5555` for local testing or `0.0.0.0:5555` to accept connections from any network interface.
+
+    <Tip>
+      Use `0.0.0.0` as the host when you want to accept connections from another machine on your network or over the internet.
+    </Tip>
+  </Step>
+
+  <Step title="Run the listen command">
+    ```bash
+    go run . listen <address>
+    ```
+
+    For example, to listen on port 5555 locally:
+
+    ```bash
+    go run . listen localhost:5555
+    ```
+
+    Or use the convenience script included in the repository:
+
+    ```bash
+    ./host.sh
+    ```
+
+    The script runs `go run . listen localhost:5555` for you.
+  </Step>
+
+  <Step title="Wait for your peer">
+    After the command runs, you will see:
+
+    ```text
+    Listening on localhost:5555
+    ```
+
+    The process blocks here until a peer connects. Once they do:
+
+    ```text
+    Connected
+    Encryption established.
+    ```
+
+    You are now in an active chat session.
+  </Step>
+</Steps>
+
+## Always provide an address
+
+<Warning>
+  Do not run `go run . listen` without an address argument. The source code prints an error and a default address message, but then immediately tries to read the missing argument, which causes a runtime panic:
+
+  ```text
+  Error: No port given
+  Defaulting to port :5555
+  panic: runtime error: index out of range
+  ```
+
+  Always pass the address explicitly: `go run . listen localhost:5555`.
+</Warning>
+
+## Firewall and network considerations
+
+When both participants are on the same machine, `localhost` works without any additional setup. For cross-machine connections you need to account for network routing.
+
+<AccordionGroup>
+  <Accordion title="Accepting connections from another machine on the same network">
+    Bind to `0.0.0.0` instead of `localhost`:
+
+    ```bash
+    go run . listen 0.0.0.0:5555
+    ```
+
+    Then share your local IP address (e.g. `192.168.1.42`) with your peer so they can connect to `192.168.1.42:5555`.
+
+    Find your local IP on Linux/macOS with:
+
+    ```bash
+    ip route get 1 | awk '{print $7; exit}'
+    ```
+  </Accordion>
+
+  <Accordion title="Accepting connections from the internet">
+    You will need to:
+
+    1. Bind to `0.0.0.0:<port>`.
+    2. Allow the port through your system firewall (e.g. `ufw allow 5555/tcp` on Ubuntu).
+    3. If behind a router, set up port forwarding for the chosen port to your machine's local IP.
+    4. Share your public IP address with your peer.
+
+    <Note>
+      p2p-chat uses end-to-end encryption, but exposing a port to the internet still carries risk. Only share your address with trusted peers.
+    </Note>
+  </Accordion>
+
+  <Accordion title="Choosing a port">
+    Any port from 1024 to 65535 works without elevated privileges. Port 5555 is the project default. Avoid ports already in use by other services.
+
+    Check whether a port is free:
+
+    ```bash
+    ss -tlnp | grep 5555
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Expected terminal output
+
+| Event | Output |
+|-------|--------|
+| Listener starts | `Listening on <address>` |
+| Peer connects | `Connected` |
+| Encryption handshake completes | `Encryption established.` |
+| Peer quits gracefully | `Disconnected` |

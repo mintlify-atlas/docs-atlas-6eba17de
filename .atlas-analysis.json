@@ -1,0 +1,72 @@
+{
+  "projectType": "cli-tool",
+  "projectName": "p2p-chat",
+  "projectDescription": "A simple peer-to-peer terminal chat application written in Go with end-to-end encryption using NaCl box.",
+  "theme": "palm",
+  "primaryColor": "#3B82F6",
+  "lightColor": "#93C5FD",
+  "darkColor": "#1D4ED8",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Usage",
+            "pages": [
+              "usage/commands",
+              "usage/hosting",
+              "usage/connecting"
+            ]
+          },
+          {
+            "group": "Security",
+            "pages": [
+              "security/encryption",
+              "security/key-exchange"
+            ]
+          },
+          {
+            "group": "Reference",
+            "pages": [
+              "reference/cli-reference",
+              "reference/architecture",
+              "reference/contributing"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Direct peer-to-peer TCP connections with no central server",
+    "End-to-end encryption using NaCl box (X25519 + XSalsa20-Poly1305)",
+    "Ephemeral key exchange on every connection",
+    "In-chat slash commands (/nick, /quit, /help, /version)",
+    "Simple host/connect model via listen and connect subcommands",
+    "Lightweight single binary with minimal dependencies"
+  ],
+  "publicApiSurface": [
+    "go run . listen <address>",
+    "go run . connect <address>",
+    "go run . version",
+    "/nick <nickname>",
+    "/quit",
+    "/help",
+    "/version",
+    "crypto.ExchangeKeys(r, w)",
+    "crypto.Encrypt(plaintext, sharedKey)",
+    "crypto.Decrypt(encrypted, sharedKey)",
+    "transport.SendFrame(w, data)",
+    "transport.ReceiveFrame(r)",
+    "chat.Listen(address)",
+    "chat.Connect(address)"
+  ]
+}

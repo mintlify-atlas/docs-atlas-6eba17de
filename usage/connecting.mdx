@@ -1,0 +1,106 @@
+---
+title: 'Connect to a running p2p-chat listener from your terminal'
+description: 'How to connect to an existing p2p-chat listener using an IP address or hostname and port, including cross-machine usage and disconnect behavior.'
+---
+
+Once a peer has started a listener, you connect to them by providing their address and port. The connection is established over TCP and an encryption handshake runs automatically before any messages are exchanged.
+
+## Connecting to a listener
+
+<Steps>
+  <Step title="Get the host's address">
+    Ask your peer for the address they are listening on. It follows the format `host:port`, for example `192.168.1.42:5555` for a machine on the same network, or a public IP for an internet connection.
+
+    <Note>
+      You must know the address before running the connect command. p2p-chat has no discovery mechanism — there is no way to browse for available hosts.
+    </Note>
+  </Step>
+
+  <Step title="Run the connect command">
+    ```bash
+    go run . connect <address>
+    ```
+
+    For example, to connect to a listener on the same machine:
+
+    ```bash
+    go run . connect localhost:5555
+    ```
+
+    Or use the convenience script included in the repository:
+
+    ```bash
+    ./connect.sh
+    ```
+
+    The script runs `go run . connect localhost:5555` for you.
+  </Step>
+
+  <Step title="Confirm the connection">
+    If the host is reachable and listening, you will see:
+
+    ```text
+    Connected to localhost:5555
+    Encryption established.
+    ```
+
+    You are now in an active chat session. Type a message and press Enter to send.
+  </Step>
+</Steps>
+
+## Connecting across machines
+
+When your peer is on a different machine, replace `localhost` with their IP address.
+
+<AccordionGroup>
+  <Accordion title="Same local network (LAN)">
+    Your peer runs:
+
+    ```bash
+    go run . listen 0.0.0.0:5555
+    ```
+
+    They share their local IP (e.g. `192.168.1.42`). You run:
+
+    ```bash
+    go run . connect 192.168.1.42:5555
+    ```
+  </Accordion>
+
+  <Accordion title="Over the internet">
+    Your peer shares their public IP address and has configured port forwarding on their router for the chosen port. You run:
+
+    ```bash
+    go run . connect <public-ip>:5555
+    ```
+
+    Replace `<public-ip>` with the address they gave you.
+
+    <Warning>
+      If the connection is refused or times out, ask your peer to verify that their firewall allows the port and that port forwarding is configured correctly.
+    </Warning>
+  </Accordion>
+</AccordionGroup>
+
+## Disconnect behavior
+
+When the session ends, one of the following happens depending on how it terminates.
+
+| Cause | Your terminal | Peer's terminal |
+|-------|--------------|-----------------|
+| Peer runs `/quit` | `!<nick> left the chat` then `Disconnected` | `Disconnecting...` then process exits |
+| You run `/quit` | `Disconnecting...` then process exits | `!<nick> left the chat` then `Disconnected` |
+| Peer closes terminal abruptly | `Disconnected` (no leave message) | — |
+
+<Tip>
+  If the process does not exit automatically after a disconnect, press `Ctrl+C` to terminate it.
+</Tip>
+
+## Expected terminal output
+
+| Event | Output |
+|-------|--------|
+| Connection succeeds | `Connected to <address>` |
+| Encryption handshake completes | `Encryption established.` |
+| Peer quits gracefully | `Disconnected` |
+| Address unreachable | Go runtime error (connection refused / timeout) |

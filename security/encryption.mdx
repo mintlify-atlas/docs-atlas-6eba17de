@@ -1,0 +1,125 @@
+---
+title: 'How p2p-chat encrypts every message using NaCl box'
+description: 'How p2p-chat uses NaCl box with XSalsa20-Poly1305 and per-message random nonces to keep every message confidential and tamper-proof.'
+---
+
+Every message sent over p2p-chat is encrypted end-to-end using the NaCl `box` construction. Once a shared key is established at connection time, each message is independently encrypted with a fresh random nonce, so intercepting the ciphertext gives an attacker nothing useful. Messages are never written to disk — they exist only in memory for the duration of the session.
+
+## What NaCl box provides
+
+NaCl `box` is a high-level authenticated encryption scheme that combines two primitives:
+
+- **X25519** (Curve25519 Diffie-Hellman) — used during the key exchange phase to derive a shared secret from each peer's key pair.
+- **XSalsa20-Poly1305** — used to encrypt and authenticate each message. XSalsa20 provides the stream cipher; Poly1305 provides the MAC.
+
+p2p-chat uses the Go implementation from `golang.org/x/crypto/nacl/box` (v0.50.0). The `box.SealAfterPrecomputation` and `box.OpenAfterPrecomputation` functions handle encryption and decryption once the shared key has been precomputed from the key exchange.
+
+<Note>
+  The `nacl/box` package is part of the Go extended cryptography library (`golang.org/x/crypto`). It wraps the original NaCl primitives and is considered production-ready for peer-to-peer encrypted communication.
+</Note>
+
+## Wire format
+
+Every encrypted message is structured as:
+
+```
+nonce (24 bytes) || ciphertext
+```
+
+The 24-byte nonce is prepended directly to the ciphertext before transmission. On the receiving end, the first 24 bytes are extracted as the nonce and the remainder is passed to decryption.
+
+## How encryption works
+
+<Steps>
+  <Step title="Generate a random nonce">
+    Before encrypting each message, a fresh 24-byte nonce is read from `crypto/rand`. Using `crypto/rand` (not `math/rand`) ensures the nonce is cryptographically unpredictable.
+
+    ```go
+    var nonce [24]byte
+    _, err := io.ReadFull(rand.Reader, nonce[:])
+    ```
+  </Step>
+  <Step title="Seal the plaintext">
+    `box.SealAfterPrecomputation` encrypts the plaintext using XSalsa20 and appends a Poly1305 MAC. The nonce is passed alongside the shared key precomputed during the key exchange.
+
+    ```go
+    ciphertext := box.SealAfterPrecomputation(nonce[:], plaintext, &nonce, sharedKey)
+    ```
+
+    The result is `nonce || ciphertext` — the nonce slice is used as the initial output buffer, so the prepend is built in.
+  </Step>
+  <Step title="Send the frame">
+    The encrypted bytes are handed to the transport layer as an opaque byte slice:
+
+    ```go
+    err = transport.SendFrame(conn, ciphertext)
+    ```
+  </Step>
+</Steps>
+
+## How decryption works
+
+<Steps>
+  <Step title="Receive the frame">
+    The transport layer reads an encrypted frame from the connection:
+
+    ```go
+    encrypted, err := transport.ReceiveFrame(conn)
+    ```
+  </Step>
+  <Step title="Extract the nonce">
+    The first 24 bytes of the received data are copied into a nonce array. If the message is shorter than 24 bytes, decryption is rejected immediately.
+
+    ```go
+    if len(encrypted) < 24 {
+        return nil, fmt.Errorf("encrypted message to short")
+    }
+    var nonce [24]byte
+    copy(nonce[:], encrypted[:24])
+    ciphertext := encrypted[24:]
+    ```
+  </Step>
+  <Step title="Open the ciphertext">
+    `box.OpenAfterPrecomputation` verifies the Poly1305 MAC and, if valid, decrypts the message. If the MAC check fails — due to tampering, corruption, or a wrong key — the function returns `false` and decryption is aborted.
+
+    ```go
+    plaintext, ok := box.OpenAfterPrecomputation(nil, ciphertext, &nonce, sharedKey)
+    if !ok {
+        return nil, fmt.Errorf("decryption failed")
+    }
+    ```
+  </Step>
+</Steps>
+
+## Message authentication
+
+The Poly1305 MAC is computed over the ciphertext using the shared key. This means any modification to the encrypted bytes — even a single flipped bit — causes `box.OpenAfterPrecomputation` to return `false`. There is no way to forge or alter a message without knowledge of the shared key.
+
+<Warning>
+  If decryption fails, the error is surfaced to the caller and the message is discarded. p2p-chat does not attempt to recover or retry on authentication failure.
+</Warning>
+
+## Per-message nonce security
+
+Using a fresh random nonce for every message means that even if the same plaintext is sent twice, the ciphertext will be different each time. This prevents traffic analysis from detecting repeated messages.
+
+<AccordionGroup>
+  <Accordion title="Why 24 bytes?">
+    XSalsa20 requires a 192-bit (24-byte) nonce. The extended nonce space makes random generation safe: the probability of a nonce collision is negligible across billions of messages on a single connection.
+  </Accordion>
+  <Accordion title="Why not a counter nonce?">
+    A counter nonce would require both peers to maintain synchronized state. Random nonces are simpler and eliminate the risk of desynchronization, which matters in a peer-to-peer setting where either side may send at any time.
+  </Accordion>
+</AccordionGroup>
+
+## No message persistence
+
+p2p-chat holds decrypted message content only in memory. There are no logs, databases, or files where message content is written. When the connection closes, the session key and all associated plaintext are discarded.
+
+## Related pages
+
+<CardGroup cols={2}>
+  <Card title="Key exchange" icon="key" href="/security/key-exchange">
+    How the shared key is derived from ephemeral X25519 key pairs at the start of each connection.
+  </Card>
+</CardGroup>
